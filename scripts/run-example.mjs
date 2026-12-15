@@ -2,7 +2,8 @@
 
 import { examples } from './examples.mjs'
 import { spawn as spawnAsync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cancel, intro, isCancel, outro, select, spinner } from '@clack/prompts'
@@ -146,7 +147,20 @@ if (!selectedExample) {
     process.exit(1)
 }
 
-if (selectedExample.platform && selectedExample.platform !== process.platform) {
+if (selectedExample.name === 'MauiGprDemo') {
+    const platform = await select({
+        message: 'Where do you want to run the GPR demo?',
+        options: [
+            ...(process.platform === 'win32' ? [{ value: 'windows', label: 'Windows' }] : []),
+            { value: 'android', label: 'Android', hint: 'Start an emulator or connect a device first' },
+        ],
+    })
+
+    if (isCancel(platform)) process.exit(0)
+    if (platform === 'android') selectedExample.framework = 'net10.0-android'
+}
+
+if (selectedExample.framework !== 'net10.0-android' && selectedExample.platform && selectedExample.platform !== process.platform) {
     cancel(`This example requires ${selectedExample.platform}.`)
     process.exit(1)
 }
@@ -172,7 +186,28 @@ try {
     } else if (target === 'maui' || target === 'uno') {
         const args = ['run', '--project', resolve(exampleDirectory, selectedExample.project), '-p:LclaUseLocalSource=true']
         if (selectedExample.framework) args.push('--framework', selectedExample.framework)
-        run(dotnetCommand, args, { env })
+        if (selectedExample.framework === 'net10.0-android') {
+            if (/[\r\n]/.test(env.LCJS_LICENSE_KEY)) {
+                throw new Error('LCJS_LICENSE_KEY must be a single line.')
+            }
+            args.push('--configuration', 'Debug')
+            const directory = mkdtempSync(resolve(tmpdir(), 'lcla-maui-gpr-'))
+            const licenseFile = resolve(directory, 'android.env')
+            try {
+                writeFileSync(licenseFile, `LCJS_LICENSE_KEY=${env.LCJS_LICENSE_KEY}\n`, {
+                    flag: 'wx',
+                    mode: 0o600,
+                })
+                run(dotnetCommand, args, {
+                    env: { ...env, MauiGprAndroidEnvironmentFile: licenseFile },
+                })
+            } finally {
+                rmSync(licenseFile, { force: true })
+                rmdirSync(directory)
+            }
+        } else {
+            run(dotnetCommand, args, { env })
+        }
     } else if (target === 'flutter') {
         const overridePath = resolve(exampleDirectory, 'pubspec_overrides.yaml')
         const packagePath = relative(exampleDirectory, resolve(root, 'packages/clients/flutter/lightning_chart_flutter'),).replaceAll('\\', '/')
