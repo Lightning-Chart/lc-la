@@ -5,9 +5,8 @@ namespace MauiHeatmaps;
 
 public sealed class MainPage : ContentPage, IAsyncDisposable
 {
-    private const string SeriesId = "scrolling-heatmap";
     private const int DataSampleSize = 1024;
-    private const int HistoricalColumns = 3000;
+    private const int HistoricalColumns = 9000;
     private const int ColumnsPerBatch = 10;
     private const int UpdatesPerSecond = 30;
     private const double ColumnStep = 1d / (ColumnsPerBatch * UpdatesPerSecond);
@@ -15,26 +14,40 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
     private const double ViewMs = 10 * 1000;
 
     private readonly WebView _scrollingView = new();
+    private readonly WebView _staticView = new();
     private readonly CancellationTokenSource _lifetime = new();
     private WebViewTransport? _scrollingTransport;
+    private WebViewTransport? _staticTransport;
     private LclaContext? _scrollingContext;
+    private LclaContext? _staticContext;
     private LclaChart? _scrollingChart;
+    private LclaChart? _staticChart;
 
     private double? _tFirstSample;
+    private float[][] _recording = [];
+    private double _recordingStartMs;
     private Task _streamTask = Task.CompletedTask;
     private bool _initializing;
     private bool _creatingScrollingChart;
+    private bool _creatingStaticChart;
     private bool _disposed;
 
     public MainPage()
     {
         Title = "Heatmaps";
         BackgroundColor = Color.FromArgb("#181818");
-        Content = _scrollingView;
-
+        var layout = new Grid
+        {
+            RowSpacing = 8,
+            RowDefinitions = [ new() { Height = GridLength.Star }, new() { Height = GridLength.Star } ],
+        };
+        layout.Add(_scrollingView, 0, 0);
+        layout.Add(_staticView, 0, 1);
+        Content = layout;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         _scrollingView.Navigated += OnNavigated;
+        _staticView.Navigated += OnNavigated;
     }
 
     private async void OnLoaded(object? sender, EventArgs args)
@@ -44,9 +57,15 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
 
         try
         {
-            _scrollingTransport = await WebViewTransport.StartAsync(_lifetime.Token);
-            _lifetime.Token.ThrowIfCancellationRequested();
+            var token = _lifetime.Token;
+            _scrollingTransport = await WebViewTransport.StartAsync(token);
+            _staticTransport = await WebViewTransport.StartAsync(token);
+            _recording = await Task.Run(() => CreateSamples(0, HistoricalColumns, token), token);
+            _recordingStartMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() 
+                - _recording.Length * ColumnStepMs;
+            token.ThrowIfCancellationRequested();
             _scrollingView.Source = _scrollingTransport.Uri.AbsoluteUri;
+            _staticView.Source = _staticTransport.Uri.AbsoluteUri;
         }
         catch (OperationCanceledException) when (_disposed) { }
         catch (Exception exception) { ShowError(exception); }
@@ -56,7 +75,8 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
     {
         if (_disposed) return;
 
-        var transport = _scrollingTransport;
+        var scrolling = ReferenceEquals(sender, _scrollingView);
+        var transport = scrolling ? _scrollingTransport : _staticTransport;
 
         if (transport is null ||
             !Uri.TryCreate(args.Url, UriKind.Absolute, out var uri) ||
@@ -70,8 +90,16 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
             return;
         }
 
-        if (_creatingScrollingChart) return;
-        _creatingScrollingChart = true;
+        if (scrolling)
+        {
+            if (_creatingScrollingChart) return;
+            _creatingScrollingChart = true;
+        }
+        else
+        {
+            if (_creatingStaticChart) return;
+            _creatingStaticChart = true;
+        }
 
         try
         {
@@ -80,67 +108,148 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
 
             var context = new LclaContext(transport, new LclaLicense { Key = licenseKey });
             context.ErrorOccurred += (_, eventArgs) => ShowError(eventArgs.Exception);
-            _scrollingContext = context;
 
-            _scrollingChart = await context.CreateChartAsync(new XYChartConfig
+            if (scrolling)
             {
-                ContainerId = "lcla-root",
-                Title = "Scrolling heatmap",
-                Axes =
-                [
-                    new AxisConfig
-                    {
-                        Axis = AxisTarget.X,
-                        Title = "Time",
-                        TickStrategy = TickStrategy.DateTime,
-                        ScrollStrategy = ScrollStrategy.Scrolling,
-                        DefaultInterval = new AxisDefaultIntervalConfig { Length = ViewMs },
-                    },
-                    new AxisConfig
-                    {
-                        Axis = AxisTarget.Y,
-                        Title = "Frequency",
-                        Interval = new AxisIntervalConfig { Start = 0, End = DataSampleSize },
-                    },
-                ],
-                Series =
-                [
-                    new ScrollingHeatmapSeriesConfig
-                    {
-                        Id = SeriesId,
-                        Resolution = DataSampleSize,
-                        ScrollDimension = ScrollDimension.Columns,
-                        Step = new PointConfig { X = ColumnStepMs, Y = 1 },
-                        DataCleaning = new DataCleaningConfig { MinDataPointCount = 1000 },
-                        Palette = new PaletteConfig
+                _scrollingContext = context;
+
+                _scrollingChart = await context.CreateChartAsync(new XYChartConfig
+                {
+                    ContainerId = "lcla-root",
+                    Title = "Scrolling heatmap",
+                    Axes =
+                    [
+                        new AxisConfig
                         {
-                            Steps =
-                            [
-                                new PaletteStepConfig { Value = 0, Color = "#101020" },
-                                new PaletteStepConfig { Value = 15, Color = "#2030A0" },
-                                new PaletteStepConfig { Value = 30, Color = "#00BFFF" },
-                                new PaletteStepConfig { Value = 45, Color = "#00D080" },
-                                new PaletteStepConfig { Value = 60, Color = "#FFE040" },
-                                new PaletteStepConfig { Value = 75, Color = "#FF4020" },
-                            ],
-                            Interpolate = true,
+                            Axis = AxisTarget.X,
+                            Title = "Time",
+                            TickStrategy = TickStrategy.DateTime,
+                            ScrollStrategy = ScrollStrategy.Scrolling,
+                            DefaultInterval = new AxisDefaultIntervalConfig { Length = ViewMs },
                         },
-                    },
-                ],
-            }, _lifetime.Token);
+                        new AxisConfig
+                        {
+                            Axis = AxisTarget.Y,
+                            Title = "Frequency",
+                            Interval = new AxisIntervalConfig { Start = 0, End = DataSampleSize },
+                        },
+                    ],
+                    Series =
+                    [
+                        new ScrollingHeatmapSeriesConfig
+                        {
+                            Id = "scrolling-heatmap",
+                            Name = "Series",
+                            Resolution = DataSampleSize,
+                            Step = new PointConfig { X = ColumnStepMs, Y = 1 },
+                            DataCleaning = new DataCleaningConfig { MinDataPointCount = 1000 },
+                            Palette = new PaletteConfig
+                            {
+                                Steps =
+                                [
+                                    new PaletteStepConfig { Value = 0, Color = "#101020" },
+                                    new PaletteStepConfig { Value = 15, Color = "#2030A0" },
+                                    new PaletteStepConfig { Value = 30, Color = "#00BFFF" },
+                                    new PaletteStepConfig { Value = 45, Color = "#00D080" },
+                                    new PaletteStepConfig { Value = 60, Color = "#FFE040" },
+                                    new PaletteStepConfig { Value = 75, Color = "#FF4020" },
+                                ],
+                                Interpolate = true,
+                            }
+                        },
+                    ],
+                }, _lifetime.Token);
 
-            var token = _lifetime.Token;
-            var history = await Task.Run(() => CreateSamples(0, HistoricalColumns, token), token);
+                var token = _lifetime.Token;
+                token.ThrowIfCancellationRequested();
 
-            token.ThrowIfCancellationRequested();
+                _streamTask = Task.Run(() => StreamAsync(token));
+            }
+            else
+            {
+                _staticContext = context;
+                var token = _lifetime.Token;
 
-            var firstHistoricalTimestampMs =
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-                - HistoricalColumns * ColumnStepMs;
+                _staticChart = await context.CreateChartAsync(new XYChartConfig
+                {
+                    ContainerId = "lcla-root",
+                    Title = "Static heatmap",
+                    Axes =
+                    [
+                        new AxisConfig
+                        {
+                            Axis = AxisTarget.X,
+                            Title = "Time",
+                            TickStrategy = TickStrategy.DateTime,
+                            Interval = new AxisIntervalConfig
+                            {
+                                Start = _recordingStartMs,
+                                End = _recordingStartMs + HistoricalColumns * ColumnStepMs,
+                            },
+                        },
+                        new AxisConfig
+                        {
+                            Axis = AxisTarget.Y,
+                            Title = "Frequency",
+                            Interval = new AxisIntervalConfig
+                            {
+                                Start = 0,
+                                End = DataSampleSize,
+                            },
+                        },
+                    ],
+                    Series =
+                    [
+                        new HeatmapSeriesConfig
+                        {
+                            Id = "static-heatmap",
+                            Name = "Series",
+                            Columns = HistoricalColumns,
+                            Rows = DataSampleSize,
+                            Start = new PointConfig { X = _recordingStartMs, Y = 0 },
+                            Step = new PointConfig { X = ColumnStepMs, Y = 1 },
+                            Palette = new PaletteConfig
+                            {
+                                Steps =
+                                [
+                                    new PaletteStepConfig { Value = 0, Color = "#101020" },
+                                    new PaletteStepConfig { Value = 15, Color = "#2030A0" },
+                                    new PaletteStepConfig { Value = 30, Color = "#00BFFF" },
+                                    new PaletteStepConfig { Value = 45, Color = "#00D080" },
+                                    new PaletteStepConfig { Value = 60, Color = "#FFE040" },
+                                    new PaletteStepConfig { Value = 75, Color = "#FF4020" },
+                                ],
+                                Interpolate = true,
+                            },
+                        },
+                    ],
+                }, token);
 
-            HandleIncomingData(firstHistoricalTimestampMs, history);
+                var values = await Task.Run(() =>
+                {
+                    var matrix = new float[HistoricalColumns * DataSampleSize];
 
-            _streamTask = Task.Run(() => StreamAsync(token));
+                    // Column-major order: each complete column follows the previous one.
+                    for (var column = 0; column < _recording.Length; column++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        Array.Copy(
+                            _recording[column], 0,
+                            matrix, column * DataSampleSize,
+                            DataSampleSize);
+                    }
+
+                    return matrix;
+                }, token);
+
+                token.ThrowIfCancellationRequested();
+
+                _staticChart.SetMatrixData(new SetMatrixDataOptions
+                {
+                    SeriesId = "static-heatmap",
+                    Values = values,
+                });
+            }
         }
         catch (OperationCanceledException) when (_disposed) { }
         catch (Exception exception) { ShowError(exception); }
@@ -158,7 +267,7 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
                 [
                     new UpdateScrollingHeatmapSeriesConfig
                     {
-                        Id = SeriesId,
+                        Id = "scrolling-heatmap",
                         Start = new PointConfig { X = timestamp, Y = 0 },
                     },
                 ],
@@ -171,7 +280,7 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
 
         _scrollingChart!.AppendMatrixData(new AppendMatrixDataOptions
         {
-            SeriesId = SeriesId,
+            SeriesId = "scrolling-heatmap",
             ISample = sampleIndex,
             Samples = samples,
         });
@@ -213,34 +322,41 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
         return samples;
     }
 
-
     private async Task StreamAsync(CancellationToken cancellationToken)
     {
-        var startTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         long nextSample = 0;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1d / UpdatesPerSecond));
-
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken))
+            while (nextSample < _recording.Length)
             {
-                var availableSamples = (long)(clock.Elapsed.TotalMilliseconds / ColumnStepMs);
-                var batchCount = (availableSamples - nextSample) / ColumnsPerBatch;
-
-                if (batchCount == 0) continue;
-
-                var sampleCount = checked((int)(batchCount * ColumnsPerBatch));
-                var timestamp = startTimestamp + nextSample * ColumnStepMs;
-                // In a real application, receive samples and their timestamps from the data source.
-                var samples = CreateSamples(HistoricalColumns + nextSample, sampleCount, cancellationToken);
-
                 cancellationToken.ThrowIfCancellationRequested();
 
-                HandleIncomingData(timestamp, samples);
+                var availableSamples = (long)(
+                    clock.Elapsed.TotalMilliseconds / ColumnStepMs);
+                var batchCount = (availableSamples - nextSample) / ColumnsPerBatch;
 
-                nextSample  += sampleCount;
+                if (batchCount == 0)
+                {
+                    // Wait until the next complete batch is due.
+                    var nextBatchTimeMs = (nextSample + ColumnsPerBatch) * ColumnStepMs;
+                    var remainingMs = nextBatchTimeMs - clock.Elapsed.TotalMilliseconds;
+
+                    await Task.Delay(
+                        TimeSpan.FromMilliseconds(Math.Max(1, remainingMs)),
+                        cancellationToken);
+                    continue;
+                }
+
+                var firstColumn = (int)nextSample;
+                var sampleCount = (int)Math.Min(batchCount * ColumnsPerBatch, _recording.Length - firstColumn);
+                var timestamp = _recordingStartMs + nextSample * ColumnStepMs;
+                var samples = new ArraySegment<float[]>(_recording, firstColumn, sampleCount);
+
+                cancellationToken.ThrowIfCancellationRequested();
+                HandleIncomingData(timestamp, samples);
+                nextSample += sampleCount;
             }
         }
         catch (OperationCanceledException)
@@ -277,18 +393,25 @@ public sealed class MainPage : ContentPage, IAsyncDisposable
         Loaded -= OnLoaded;
         Unloaded -= OnUnloaded;
         _scrollingView.Navigated -= OnNavigated;
+        _staticView.Navigated -= OnNavigated;
 
         _lifetime.Cancel();
         await _streamTask;
 
         if (_scrollingChart is not null)
             await _scrollingChart.DisposeAsync();
+        if (_staticChart is not null)
+            await _staticChart.DisposeAsync();
 
         if (_scrollingContext is not null)
             await _scrollingContext.DisposeAsync();
+        if (_staticContext is not null)
+            await _staticContext.DisposeAsync();
 
         if (_scrollingTransport is not null)
             await _scrollingTransport.DisposeAsync();
+        if (_staticTransport is not null)
+            await _staticTransport.DisposeAsync();
 
         _lifetime.Dispose();
     }

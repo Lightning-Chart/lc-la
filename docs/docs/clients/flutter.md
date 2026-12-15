@@ -205,7 +205,7 @@ On Android, add the `INTERNET` permission. If loopback traffic is blocked, allow
 
 ## More features
 
-LightningChart Flutter supports multiple axes, configurable series, historical data, and real-time streaming. For complete feature coverage, see [Features](../features/).
+LightningChart Flutter supports multiple axes, configurable series, static and scrolling heatmaps, historical data, and real-time streaming. For complete feature coverage, see [Features](../features/).
 
 ## Feedback and contributions
 

@@ -5,9 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lightning_chart_flutter/lightning_chart_flutter.dart';
 
-const _licenseKey = String.fromEnvironment(
-  'LCJS_LICENSE_KEY',
-  defaultValue: 'your-license-key',
+const _license = LightningChartLicense(
+  key: String.fromEnvironment(
+    'LCJS_LICENSE_KEY',
+    defaultValue: 'your-license-key',
+  ),
+  appTitle: String.fromEnvironment(
+    'LCJS_APP_TITLE',
+    defaultValue: 'LightningChart JS Trial',
+  ),
+  company: String.fromEnvironment(
+    'LCJS_COMPANY',
+    defaultValue: 'LightningChart Ltd.',
+  ),
 );
 
 class _Palette {
@@ -52,16 +62,14 @@ class PatientDashboardApp extends StatelessWidget {
         onSurface: _Palette.text,
       ),
     ),
-    home: const PatientDashboardPage(licenseKey: _licenseKey),
+    home: const PatientDashboardPage(),
   );
 }
 
 enum _DisplayMode { monitor, review }
 
 class PatientDashboardPage extends StatefulWidget {
-  const PatientDashboardPage({required this.licenseKey, super.key});
-
-  final String licenseKey;
+  const PatientDashboardPage();
 
   @override
   State<PatientDashboardPage> createState() => _PatientDashboardPageState();
@@ -224,7 +232,7 @@ class _PatientDashboardPageState extends State<PatientDashboardPage> {
   );
 
   Widget _buildChart() => LightningChart.xy(
-    license: LclaLicense(key: widget.licenseKey),
+    license: _license,
     title: '',
     animationsEnabled: true,
     dataSets: const [

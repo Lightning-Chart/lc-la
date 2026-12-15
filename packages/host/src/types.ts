@@ -191,13 +191,38 @@ export interface LineScatterSeriesConfig {
   palette?: PaletteConfig
 }
 
+// Static heatmaps receive matrix samples directly, without a dataset
+export interface HeatmapSeriesConfig {
+  id: string
+  type: 'heatmap'
+  name?: string
+  columns: number
+  rows: number
+  dataOrder?: 'columns' | 'rows'
+  xAxisId?: string
+  yAxisId?: string
+  start?: { x: number; y: number }
+  step?: { x: number; y: number }
+  palette?: PaletteConfig
+}
+
+export interface UpdateHeatmapSeriesConfig {
+  id: string
+  type: 'heatmap'
+  name?: string
+  start?: { x: number; y: number }
+  step?: { x: number; y: number }
+  palette?: PaletteConfig
+  remove?: boolean
+}
+
 // Scrolling heatmaps receive matrix samples directly, without a dataset
 export interface ScrollingHeatmapSeriesConfig {
   id: string
   type: 'scrollingHeatmap'
   name?: string
   resolution: number
-  scrollDimension: 'columns' | 'rows'
+  scrollDimension?: 'columns' | 'rows'
   xAxisId?: string
   yAxisId?: string
   start?: { x: number; y: number }
@@ -221,12 +246,14 @@ export type SeriesConfig =
   | LineSeriesConfig
   | ScatterSeriesConfig
   | LineScatterSeriesConfig
+  | HeatmapSeriesConfig
   | ScrollingHeatmapSeriesConfig
 
 export type UpdateSeriesConfig =
   | UpdateLineSeriesConfig
   | UpdateScatterSeriesConfig
   | UpdateLineScatterSeriesConfig
+  | UpdateHeatmapSeriesConfig
   | UpdateScrollingHeatmapSeriesConfig
 
 // Chart creation

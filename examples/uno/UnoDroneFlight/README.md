@@ -4,7 +4,7 @@ This Uno Platform example replays a drone flight from `Data/drone_data_timestamp
 
 Learn more: [LightningChart documentation](https://lightningchart.com/lc-la/docs/)
 
-![Uno example](./images/UnoDroneFlight.png)
+![Uno drone flight example](./images/UnoDroneFlight.png)
 
 ## Prerequisites
 
