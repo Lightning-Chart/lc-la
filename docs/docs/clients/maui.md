@@ -175,7 +175,7 @@ If the chart cannot start, the chart area shows the error and a **Copy error** b
 
 ## More features
 
-LightningChart for MAUI supports multiple axes, configurable series, datasets, historical data, and streaming data features. For complete feature coverage, see [Features](../features/).
+LightningChart for MAUI supports multiple axes, configurable series, datasets, static and scrolling heatmaps, historical data, and streaming data features. For complete feature coverage, see [Features](../features/).
 
 ## Feedback and contributions
 

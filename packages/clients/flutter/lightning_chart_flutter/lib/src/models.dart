@@ -411,12 +411,54 @@ class UpdateLineScatterSeriesConfig extends UpdateSeriesConfig {
   final PaletteConfig? palette;
 }
 
+class HeatmapSeriesConfig extends SeriesConfig {
+  const HeatmapSeriesConfig({
+    required super.id,
+    super.name,
+    required this.columns,
+    required this.rows,
+    this.dataOrder,
+    this.xAxisId,
+    this.yAxisId,
+    this.start,
+    this.step,
+    this.palette,
+  });
+
+  final int columns;
+  final int rows;
+
+  /// When omitted, DataOrder uses the LCJS default.
+  final DataOrder? dataOrder;
+  final String? xAxisId;
+  final String? yAxisId;
+  final PointConfig? start;
+  final PointConfig? step;
+  final PaletteConfig? palette;
+}
+
+class UpdateHeatmapSeriesConfig extends UpdateSeriesConfig {
+  const UpdateHeatmapSeriesConfig({
+    required super.id,
+    super.name,
+    super.remove,
+    this.start,
+    this.step,
+    this.palette,
+  });
+
+  final PointConfig? start;
+  final PointConfig? step;
+  final PaletteConfig? palette;
+}
+
 class ScrollingHeatmapSeriesConfig extends SeriesConfig {
   const ScrollingHeatmapSeriesConfig({
     required super.id,
     super.name,
     required this.resolution,
-    required this.scrollDimension,
+
+    this.scrollDimension,
     this.xAxisId,
     this.yAxisId,
     this.start,
@@ -426,7 +468,9 @@ class ScrollingHeatmapSeriesConfig extends SeriesConfig {
   });
 
   final int resolution;
-  final ScrollDimension scrollDimension;
+
+  /// When omitted, ScrollDimension uses the LCJS default.
+  final ScrollDimension? scrollDimension;
   final String? xAxisId;
   final String? yAxisId;
   final PointConfig? start;
@@ -457,6 +501,15 @@ class PointConfig {
 
   final double x;
   final double y;
+}
+
+enum DataOrder {
+  columns('columns'),
+  rows('rows');
+
+  const DataOrder(this.wireValue);
+
+  final String wireValue;
 }
 
 enum ScrollDimension {

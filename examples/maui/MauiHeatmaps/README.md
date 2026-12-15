@@ -1,10 +1,10 @@
 # LightningChart MAUI Example
 
-This .NET MAUI example demonstrates a scrolling heatmap with value-based coloring using a lookup table (LUT).
+This .NET MAUI example demonstrates static and scrolling heatmaps with value-based coloring using lookup tables (LUTs).
 
 Learn more: [LightningChart documentation](https://lightningchart.com/lc-la/docs/)
 
-![MAUI example](./images/MauiHeatmaps.png)
+![MAUI heatmaps example](./images/MauiHeatmaps.png)
 
 ## Prerequisites
 
@@ -41,4 +41,4 @@ dotnet workload install maui
 
    Select ".NET MAUI", then "Heatmaps".
 
-5. Playback starts automatically with simulated historical spectra, followed by continuously generated spectra.
+5. The upper chart loads simulated historical spectra and continues streaming automatically. The lower chart displays a fixed historical recording. Use zoom and pan to inspect either chart.

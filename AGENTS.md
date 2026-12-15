@@ -72,8 +72,7 @@ If you change BIJ encoding, update BOTH host and C# implementations and run `npm
 - Each example MUST have a `README.md` with step-by-step instructions to build and run it locally.
 - Each example MUST demonstrate both historical data loading and real-time streaming.
 - Examples must use data volumes that showcase LCLA's strength: 1M+ points for historical, 10k+ samples per streaming batch. Never use toy data sizes (100s or 1000s of points).
-- When adding a new example, add its wwwroot (or equivalent static assets) path to the `copy:host` script in the root `package.json` so `npm run build:host` copies the bundle to all examples.
-
+- Examples load the host bundle through their client library. Keep `copy:host` targets limited to the client package assets.
 ## Documentation
 
 - The single user-facing documentation site lives in `docs/` and is built with Docusaurus.

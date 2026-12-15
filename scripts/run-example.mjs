@@ -184,7 +184,11 @@ try {
         if (!overrideExists) writeFileSync(overridePath, localFlutterOverride)
         try {
             run(flutterCommand, ['pub', 'get'], { env, cwd: exampleDirectory })
-            run(flutterCommand, ['run', `--dart-define=LCJS_LICENSE_KEY=${env.LCJS_LICENSE_KEY}`], { env, cwd: exampleDirectory })
+            const args = ['run', `--dart-define=LCJS_LICENSE_KEY=${env.LCJS_LICENSE_KEY}`]
+            for (const name of ['LCJS_APP_TITLE', 'LCJS_COMPANY']) {
+                if (env[name]?.trim()) args.push(`--dart-define=${name}=${env[name]}`)
+            }
+            run(flutterCommand, args, { env, cwd: exampleDirectory })
         } finally {
             if (!overrideExists) rmSync(overridePath, { force: true })
         }
