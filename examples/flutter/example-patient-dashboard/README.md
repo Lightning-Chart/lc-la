@@ -7,7 +7,7 @@ measurements in Monitor mode and recording statistics in Review mode.
 
 Learn more: [LightningChart documentation](https://lightningchart.com/lc-la/docs/)
 
-![Flutter example](./images/example_patient_dashboard.png)
+![Flutter patient dashboard example](./images/example_patient_dashboard.png)
 
 ## Prerequisites
 

@@ -8,7 +8,8 @@
 import type { 
     Axis, 
     ChartXY, 
-    PointLineAreaSeries, 
+    PointLineAreaSeries,
+    HeatmapGridSeriesIntensityValues,
     HeatmapScrollingGridSeriesIntensityValues, 
     LightningChart, 
     DataSetXY, 
@@ -20,6 +21,7 @@ import type {
     LineSeriesConfig,
     ScatterSeriesConfig,
     LineScatterSeriesConfig,
+    HeatmapSeriesConfig,
     ScrollingHeatmapSeriesConfig, 
 } from '../types.js'
 
@@ -62,6 +64,15 @@ export interface LineScatterSeriesState {
   yAxis: AxisState
 }
 
+export interface HeatmapSeriesState {
+  type: 'heatmap'
+  id: string
+  series: HeatmapGridSeriesIntensityValues
+  config: HeatmapSeriesConfig
+  xAxis: AxisState
+  yAxis: AxisState
+}
+
 export interface ScrollingHeatmapSeriesState {
   type: 'scrollingHeatmap'
   id: string
@@ -76,6 +87,7 @@ export type SeriesState =
   | LineSeriesState
   | ScatterSeriesState
   | LineScatterSeriesState
+  | HeatmapSeriesState
   | ScrollingHeatmapSeriesState
 
 export interface ChartState {

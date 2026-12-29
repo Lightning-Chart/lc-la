@@ -10,7 +10,7 @@ Line, scatter, and line-scatter series use datasets containing named numeric col
 
 Dataset and column IDs connect the dataset definition, series bindings, and supplied data. Use matching IDs across these operations.
 
-Scrolling heatmaps receive matrix samples directly. Each sample contains the intensity values for one column or row.
+Static and scrolling heatmaps receive matrix data directly. Static heatmaps use a fixed-size matrix, and scrolling heatmaps receive samples containing the intensity values for one column or row.
 
 
 ## Adding datasets
@@ -950,13 +950,260 @@ Create and update datasets through the stored `_chart` controller's `update()` m
 </TabItem>
 </Tabs>
 
+
 ## Matrix data
 
-Supply matrix data directly to a heatmap using its series ID. A scrolling heatmap receives samples containing intensity values. Each sample becomes a column or row, according to the series's scrolling dimension.
+Heatmaps receive intensity values directly through their series ID. Create the series before supplying data.
 
-Every sample must contain the number of values specified by the series resolution.
+For a [static heatmap](./series#static-heatmap), set the number of columns and rows. The data order determines whether the matrix values are grouped by column or by row. The default is columns.
+
+For a [scrolling heatmap](./series#scrolling-heatmap), set the number of values per sample with the resolution. The scrolling dimension determines whether samples form columns along X or rows along Y. The default is columns.
+
+### Loading a matrix
+
+You can load a static heatmap in one call or fill it in chunks. In both cases, create the series with the full grid dimensions first.
+Pass one intensity value per cell in a flat array, grouped by column or by row according to the series’ data order.
+
+#### Loading the entire grid
+
+Supply the complete matrix as a flat array with one intensity value per cell. The number of values must match the configured number of columns multiplied by the number of rows.
+List the values column by column or row by row, according to the series’ data order.
+
+The following supplies values to the 1,000-column, 1,000-row heatmap created in [Adding series](./series#static-heatmap).
+Obtain the intensity values from your application's data source.
+
+<Tabs groupId="lcla-client" defaultValue="blazor">
+<TabItem value="blazor" label="Blazor">
+
+Here, `values` is a `float[]` array:
+
+```csharp
+_chart.SetMatrixData(new SetMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    Values = values,
+});
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+Here, `values` is a `float[]` array:
+
+```csharp
+_chart.SetMatrixData(new SetMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    Values = values,
+});
+```
+
+</TabItem>
+<TabItem value="uno" label="Uno">
+
+Here, `values` is a `float[]` array:
+
+```csharp
+_chart.SetMatrixData(new SetMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    Values = values,
+});
+```
+
+</TabItem>
+<TabItem value="flutter" label="Flutter">
+
+Here, `values` is a `Float32List`. Import `dart:typed_data` to use `Float32List`.
+
+```dart
+chart.setMatrixData(
+  SetMatrixDataOptions(
+    seriesId: 'static-heatmap',
+    values: values,
+  ),
+);
+```
+
+</TabItem>
+</Tabs>
+
+Calling this operation again replaces the entire matrix without changing the series configuration.
+
+#### Loading the grid in chunks
+
+Create the heatmap with its full dimensions, then send each rectangular chunk as a region update. You can send the first chunk as soon as the series is created.
+Each chunk can cover any rectangle within the grid. Supply its starting column and row, its dimensions, and its values in the series’ data order.
+
+This example loads a 1,000 × 1,000 grid in batches of 100 complete columns.
+
+<Tabs groupId="lcla-client" defaultValue="blazor">
+<TabItem value="blazor" label="Blazor">
+
+`ReadColumnsAsync` reads the requested columns from your data source and returns a flat `float[]` in column order.
+
+```csharp
+for (var startColumn = 0; startColumn < 1000; startColumn += 100)
+{
+    var values = await ReadColumnsAsync(startColumn, 100);
+
+    _chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+    {
+        SeriesId = "static-heatmap",
+        IColumn = startColumn,
+        IRow = 0,
+        Columns = 100,
+        Rows = 1000,
+        Values = values,
+    });
+}
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+`ReadColumnsAsync` reads the requested columns from your data source and returns a flat `float[]` in column order.
+
+```csharp
+for (var startColumn = 0; startColumn < 1000; startColumn += 100)
+{
+    var values = await ReadColumnsAsync(startColumn, 100);
+
+    _chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+    {
+        SeriesId = "static-heatmap",
+        IColumn = startColumn,
+        IRow = 0,
+        Columns = 100,
+        Rows = 1000,
+        Values = values,
+    });
+}
+```
+
+</TabItem>
+<TabItem value="uno" label="Uno">
+
+`ReadColumnsAsync` reads the requested columns from your data source and returns a flat `float[]` in column order.
+
+```csharp
+for (var startColumn = 0; startColumn < 1000; startColumn += 100)
+{
+    var values = await ReadColumnsAsync(startColumn, 100);
+
+    _chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+    {
+        SeriesId = "static-heatmap",
+        IColumn = startColumn,
+        IRow = 0,
+        Columns = 100,
+        Rows = 1000,
+        Values = values,
+    });
+}
+```
+
+</TabItem>
+<TabItem value="flutter" label="Flutter">
+
+`readColumns` reads the requested columns from your data source and returns a `Future<Float32List>` with values in column order.
+
+```dart
+for (var startColumn = 0; startColumn < 1000; startColumn += 100) {
+  final values = await readColumns(startColumn, 100);
+
+  chart.invalidateMatrixData(
+    InvalidateMatrixDataOptions(
+      seriesId: 'static-heatmap',
+      iColumn: startColumn,
+      iRow: 0,
+      columns: 100,
+      rows: 1000,
+      values: values,
+    ),
+  );
+}
+```
+
+</TabItem>
+</Tabs>
+
+### Updating a matrix region
+
+Update part of a static heatmap by specifying the starting column and row and the region's dimensions. Indices start at zero.
+Supply one flat array containing just that rectangle’s values, in the series’ data order. Cells outside the region remain unchanged.
+
+The following updates two columns and three rows, starting at column 10 and row 20. In column order, the first three values go into column 10 and the next three go into column 11.
+
+<Tabs groupId="lcla-client" defaultValue="blazor">
+<TabItem value="blazor" label="Blazor">
+
+```csharp
+_chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    IColumn = 10,
+    IRow = 20,
+    Columns = 2,
+    Rows = 3,
+    Values = [10, 20, 30, 40, 50, 60],
+});
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+```csharp
+_chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    IColumn = 10,
+    IRow = 20,
+    Columns = 2,
+    Rows = 3,
+    Values = [10, 20, 30, 40, 50, 60],
+});
+```
+
+</TabItem>
+<TabItem value="uno" label="Uno">
+
+```csharp
+_chart.InvalidateMatrixData(new InvalidateMatrixDataOptions
+{
+    SeriesId = "static-heatmap",
+    IColumn = 10,
+    IRow = 20,
+    Columns = 2,
+    Rows = 3,
+    Values = [10, 20, 30, 40, 50, 60],
+});
+```
+
+</TabItem>
+<TabItem value="flutter" label="Flutter">
+
+```dart
+chart.invalidateMatrixData(
+  InvalidateMatrixDataOptions(
+    seriesId: 'static-heatmap',
+    iColumn: 10,
+    iRow: 20,
+    columns: 2,
+    rows: 3,
+    values: Float32List.fromList([10, 20, 30, 40, 50, 60]),
+  ),
+);
+```
+
+</TabItem>
+</Tabs>
 
 ### Appending samples
+
+Send scrolling heatmap data as a list of samples. Each sample becomes one column or row, according to the scrolling dimension. The number of values in each sample must match the series resolution.
+
+Omit the starting sample index to append after the existing data. Supply a zero-based starting index to write at a specific grid position. Samples in the same call occupy consecutive positions.
 
 The following supplies samples to a scrolling heatmap with the ID `"heatmap"`.
 
@@ -1251,4 +1498,4 @@ chart.clearMatrixData(
 </TabItem>
 </Tabs>
 
-New samples can be supplied to the same series after clearing. Clearing does not stop an active data stream.
+New matrix values or samples can be supplied to the same series after clearing. Clearing does not stop an active data stream.

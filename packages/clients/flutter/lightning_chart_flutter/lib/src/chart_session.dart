@@ -538,13 +538,39 @@ Map<String, Object?> _seriesToJson(ISeriesConfig config) {
         'remove': config.remove,
       });
 
+    case HeatmapSeriesConfig():
+      return _removeNulls({
+        'id': config.id,
+        'type': 'heatmap',
+        'name': config.name,
+        'columns': config.columns,
+        'rows': config.rows,
+        'dataOrder': config.dataOrder?.wireValue,
+        'xAxisId': config.xAxisId,
+        'yAxisId': config.yAxisId,
+        'start': _pointToJson(config.start),
+        'step': _pointToJson(config.step),
+        'palette': _paletteToJson(config.palette),
+      });
+
+    case UpdateHeatmapSeriesConfig():
+      return _removeNulls({
+        'id': config.id,
+        'type': 'heatmap',
+        'name': config.name,
+        'start': _pointToJson(config.start),
+        'step': _pointToJson(config.step),
+        'palette': _paletteToJson(config.palette),
+        'remove': config.remove,
+      });
+
     case ScrollingHeatmapSeriesConfig():
       return _removeNulls({
         'id': config.id,
         'type': 'scrollingHeatmap',
         'name': config.name,
         'resolution': config.resolution,
-        'scrollDimension': config.scrollDimension.wireValue,
+        'scrollDimension': config.scrollDimension?.wireValue,
         'xAxisId': config.xAxisId,
         'yAxisId': config.yAxisId,
         'start': _pointToJson(config.start),

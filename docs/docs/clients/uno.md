@@ -170,7 +170,7 @@ Cancel streaming when the page is removed. Dispose the chart, context, and trans
 
 ## More features
 
-LightningChart for Uno Platform supports multiple axes, configurable series, datasets, historical data, and streaming data features. For complete feature coverage, see [Features](../features/).
+LightningChart for Uno Platform supports multiple axes, configurable series, datasets, static and scrolling heatmaps, historical data, and streaming data features. For complete feature coverage, see [Features](../features/).
 
 ## Feedback and contributions
 

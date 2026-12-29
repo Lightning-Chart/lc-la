@@ -300,7 +300,148 @@ void main() {
     });
   });
 
-  for (final entry in {
+  for (final entry in <DataOrder?, String?>{
+    null: null,
+    DataOrder.columns: 'columns',
+    DataOrder.rows: 'rows',
+  }.entries) {
+    test('serializes static heatmap creation: ${entry.value}', () async {
+      final transport = _MockTransport();
+      final session = LclaChartSession(
+        transport,
+        const LclaLicense(key: 'test-license'),
+      );
+
+      final chart = await session.createChart(
+        XYChartConfig(
+          axes: const [
+            AxisConfig(id: 'axis-x', axis: AxisTarget.x),
+            AxisConfig(id: 'axis-y', axis: AxisTarget.y),
+          ],
+          series: [
+            HeatmapSeriesConfig(
+              id: 'heatmap',
+              name: 'Intensity',
+              columns: 2,
+              rows: 3,
+              dataOrder: entry.key,
+              xAxisId: 'axis-x',
+              yAxisId: 'axis-y',
+              start: const PointConfig(x: 10, y: 20),
+              step: const PointConfig(x: 2, y: 5),
+              palette: const PaletteConfig(
+                steps: [
+                  PaletteStepConfig(value: 0, color: '#000000'),
+                  PaletteStepConfig(value: 100, color: '#FFFFFF'),
+                ],
+                interpolate: true,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(transport.fireAndForgetMessages, hasLength(1));
+      final meta = transport.fireAndForgetMessages.single;
+
+      expect(meta['category'], 'config');
+      expect(meta['action'], 'update');
+      expect(meta['chartId'], chart.chartId);
+      expect(meta['params'], {
+        'series': [
+          {
+            'id': 'heatmap',
+            'type': 'heatmap',
+            'name': 'Intensity',
+            'columns': 2,
+            'rows': 3,
+            if (entry.value != null) 'dataOrder': entry.value,
+            'xAxisId': 'axis-x',
+            'yAxisId': 'axis-y',
+            'start': {'x': 10, 'y': 20},
+            'step': {'x': 2, 'y': 5},
+            'palette': {
+              'steps': [
+                {'value': 0, 'color': '#000000'},
+                {'value': 100, 'color': '#FFFFFF'},
+              ],
+              'interpolate': true,
+            },
+          },
+        ],
+      });
+    });
+  }
+
+  test('serializes static heatmap updates and removal', () async {
+    final transport = _MockTransport();
+    final session = LclaChartSession(
+      transport,
+      const LclaLicense(key: 'test-license'),
+    );
+
+    final chart = await session.createChart(
+      const XYChartConfig(
+        series: [HeatmapSeriesConfig(id: 'heatmap', columns: 2, rows: 3)],
+      ),
+    );
+
+    chart.update(
+      const UpdateXYChartConfig(
+        series: [
+          UpdateHeatmapSeriesConfig(
+            id: 'heatmap',
+            name: '',
+            start: PointConfig(x: 10, y: 20),
+            step: PointConfig(x: 2, y: 5),
+            palette: PaletteConfig(
+              steps: [
+                PaletteStepConfig(value: 0, color: '#0000FF'),
+                PaletteStepConfig(value: 100, color: '#FF0000'),
+              ],
+              interpolate: false,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    expect(transport.fireAndForgetMessages, hasLength(2));
+    expect(transport.fireAndForgetMessages.last['params'], {
+      'series': [
+        {
+          'id': 'heatmap',
+          'type': 'heatmap',
+          'name': '',
+          'start': {'x': 10, 'y': 20},
+          'step': {'x': 2, 'y': 5},
+          'palette': {
+            'steps': [
+              {'value': 0, 'color': '#0000FF'},
+              {'value': 100, 'color': '#FF0000'},
+            ],
+            'interpolate': false,
+          },
+        },
+      ],
+    });
+
+    chart.update(
+      const UpdateXYChartConfig(
+        series: [UpdateHeatmapSeriesConfig(id: 'heatmap', remove: true)],
+      ),
+    );
+
+    expect(transport.fireAndForgetMessages, hasLength(3));
+    expect(transport.fireAndForgetMessages.last['params'], {
+      'series': [
+        {'id': 'heatmap', 'type': 'heatmap', 'remove': true},
+      ],
+    });
+  });
+
+  for (final entry in <ScrollDimension?, String?>{
+    null: null,
     ScrollDimension.columns: 'columns',
     ScrollDimension.rows: 'rows',
   }.entries) {
@@ -353,7 +494,7 @@ void main() {
             'type': 'scrollingHeatmap',
             'name': 'Intensity',
             'resolution': 3,
-            'scrollDimension': entry.value,
+            if (entry.value != null) 'scrollDimension': entry.value,
             'xAxisId': 'axis-x',
             'yAxisId': 'axis-y',
             'start': {'x': 0, 'y': 0},

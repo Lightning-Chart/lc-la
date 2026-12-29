@@ -38,6 +38,8 @@ import type {
   ScrollingHeatmapSeriesConfig,
   UpdateScrollingHeatmapSeriesConfig,
   PaletteConfig,
+  HeatmapSeriesConfig,
+  UpdateHeatmapSeriesConfig,
 } from '../types.js'
 import { hostState, type DataSetState, type AxisState, type ChartState, } from './state.js'
 
@@ -221,6 +223,10 @@ function configureSeries(chartState: ChartState, configs: (SeriesConfig | Update
         result = configurePointLineAreaSeries(chartState, seriesConfig, envelopeId)
         break
 
+      case 'heatmap':
+        result = configureHeatmapSeries(chartState, seriesConfig, envelopeId)
+        break
+
       case 'scrollingHeatmap':
         result = configureScrollingHeatmapSeries(chartState, seriesConfig, envelopeId)
         break
@@ -369,6 +375,97 @@ function configurePointLineAreaSeries(
   return { id: envelopeId, type: 'response' }
 }
 
+function configureHeatmapSeries(
+    chartState: ChartState,
+    seriesConfig: HeatmapSeriesConfig | UpdateHeatmapSeriesConfig,
+    envelopeId: string
+): ResponseEnvelope {
+  const existing = chartState.series.get(seriesConfig.id)
+
+  if (existing) {
+    if (existing.type !== 'heatmap') {
+      return { id: envelopeId, type: 'error', error: 'Series type cannot be changed after creation' }
+    }
+      // Shape and assigned axes are creation-only settings.
+    if (
+      ('columns' in seriesConfig &&
+        seriesConfig.columns !== existing.config.columns) ||
+      ('rows' in seriesConfig &&
+        seriesConfig.rows !== existing.config.rows) ||
+      ('dataOrder' in seriesConfig &&
+        seriesConfig.dataOrder !== undefined &&
+        seriesConfig.dataOrder !== (existing.config.dataOrder ?? 'columns')) ||
+      ('xAxisId' in seriesConfig &&
+        seriesConfig.xAxisId !== undefined &&
+        seriesConfig.xAxisId !== existing.config.xAxisId) ||
+      ('yAxisId' in seriesConfig &&
+        seriesConfig.yAxisId !== undefined &&
+        seriesConfig.yAxisId !== existing.config.yAxisId)
+    ) {
+      return {
+        id: envelopeId,
+        type: 'error',
+        error: 'Heatmap shape and assigned axes cannot be changed after creation',
+      }
+    }
+
+    if (seriesConfig.name !== undefined) existing.series.setName(seriesConfig.name)
+    if (seriesConfig.start !== undefined) existing.series.setStart(seriesConfig.start)
+    if (seriesConfig.step !== undefined) existing.series.setStep(seriesConfig.step)
+    if (seriesConfig.palette !== undefined) {
+      existing.series.setFillStyle(createPalettedFill(seriesConfig.palette))
+      existing.config.palette = seriesConfig.palette
+    }
+
+    return { id: envelopeId, type:'response' }
+  }
+
+  if (!('columns' in seriesConfig) || !('rows' in seriesConfig)) {
+    return { id: envelopeId, type: 'error', error: 'A new heatmap requires columns and rows' }
+  }
+
+  const xAxis = seriesConfig.xAxisId === undefined
+    ? chartState.defaultXAxis
+    : chartState.axes.get(seriesConfig.xAxisId)
+
+  const yAxis = seriesConfig.yAxisId === undefined
+    ? chartState.defaultYAxis
+    : chartState.axes.get(seriesConfig.yAxisId)
+
+  if (!xAxis || xAxis.target !== 'x' || !yAxis || yAxis.target !== 'y') {
+    return { id: envelopeId, type: 'error', error: 'Series axis not found or has the wrong orientation' }
+  }
+
+  const series = chartState.chart.addHeatmapGridSeries({
+    heatmapDataType: 'intensity',
+    columns: seriesConfig.columns,
+    rows: seriesConfig.rows,
+    ...(seriesConfig.dataOrder === undefined
+      ? {}
+      : { dataOrder: seriesConfig.dataOrder }),
+    xAxis: xAxis.axis,
+    yAxis: yAxis.axis,
+  })
+
+  if (seriesConfig.name !== undefined) series.setName(seriesConfig.name)
+  if (seriesConfig.start !== undefined) series.setStart(seriesConfig.start)
+  if (seriesConfig.step !== undefined) series.setStep(seriesConfig.step)
+  if (seriesConfig.palette !== undefined) {
+    series.setFillStyle(createPalettedFill(seriesConfig.palette))
+  }
+
+  chartState.series.set(seriesConfig.id, {
+    type: 'heatmap',
+    id: seriesConfig.id,
+    series,
+    config: { ...seriesConfig },
+    xAxis,
+    yAxis,
+  })
+
+  return {id: envelopeId, type: 'response' }
+}
+
 function configureScrollingHeatmapSeries(
   chartState: ChartState,
   seriesConfig: ScrollingHeatmapSeriesConfig | UpdateScrollingHeatmapSeriesConfig,
@@ -386,7 +483,8 @@ function configureScrollingHeatmapSeries(
       ('resolution' in seriesConfig &&
         seriesConfig.resolution !== existing.config.resolution) ||
       ('scrollDimension' in seriesConfig &&
-        seriesConfig.scrollDimension !== existing.config.scrollDimension) ||
+        seriesConfig.scrollDimension !== undefined &&
+        seriesConfig.scrollDimension !== (existing.config.scrollDimension ?? 'columns')) ||
       ('xAxisId' in seriesConfig &&
         seriesConfig.xAxisId !== undefined &&
         seriesConfig.xAxisId !== existing.config.xAxisId) ||
@@ -416,8 +514,8 @@ function configureScrollingHeatmapSeries(
     return { id: envelopeId, type:'response' }
   }
 
-  if (!('resolution' in seriesConfig) || !('scrollDimension' in seriesConfig)) {
-    return { id: envelopeId, type: 'error', error: 'A new scrolling heatmap requires resolution and scrollDimension' }
+  if (!('resolution' in seriesConfig)) {
+    return { id: envelopeId, type: 'error', error: 'A new scrolling heatmap requires resolution' }
   }
 
   const xAxis = seriesConfig.xAxisId === undefined
@@ -435,7 +533,9 @@ function configureScrollingHeatmapSeries(
   const series = chartState.chart.addHeatmapScrollingGridSeries({
     heatmapDataType: 'intensity',
     resolution: seriesConfig.resolution,
-    scrollDimension: seriesConfig.scrollDimension,
+    ...(seriesConfig.scrollDimension === undefined
+      ? {}
+      : { scrollDimension: seriesConfig.scrollDimension }),
     xAxis: xAxis.axis,
     yAxis: yAxis.axis,
   })

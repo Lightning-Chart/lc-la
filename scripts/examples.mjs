@@ -37,6 +37,15 @@ export const examples = [
         steps: [['dotnet', 'build']],
     },
     {
+        name: 'MauiGprDemo',
+        client: 'maui',
+        label: 'GPR heatmap demo',
+        project: 'MauiGprDemo.csproj',
+        framework: 'net10.0-windows10.0.19041.0',
+        steps: [['dotnet', 'build', '-f', 'net10.0-windows10.0.19041.0']],
+        platform: 'win32',
+    },
+    {
         name: 'MauiHeatmaps',
         client: 'maui',
         label: 'Heatmaps',

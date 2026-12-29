@@ -1,0 +1,4 @@
+bin/
+obj/
+*.tmp
+/Platforms/Android/license.local.txt

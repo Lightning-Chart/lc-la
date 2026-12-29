@@ -426,13 +426,46 @@ public class LclaContext : IAsyncDisposable
                 value["remove"] = lineScatter.Remove;
                 break;
 
+            case HeatmapSeriesConfig heatmap:
+                value["id"] = heatmap.Id;
+                value["type"] = "heatmap";
+                value["name"] = heatmap.Name;
+                value["columns"] = heatmap.Columns;
+                value["rows"] = heatmap.Rows;
+                value["dataOrder"] = heatmap.DataOrder switch
+                {
+                    null => null,
+                    DataOrder.Rows => "rows",
+                    _ => "columns",
+                };
+                value["xAxisId"] = heatmap.XAxisId;
+                value["yAxisId"] = heatmap.YAxisId;
+                value["start"] = PointToObject(heatmap.Start);
+                value["step"] = PointToObject(heatmap.Step);
+                value["palette"] = heatmap.Palette;
+                break;
+
+            case UpdateHeatmapSeriesConfig heatmap:
+                value["id"] = heatmap.Id;
+                value["type"] = "heatmap";
+                value["name"] = heatmap.Name;
+                value["start"] = PointToObject(heatmap.Start);
+                value["step"] = PointToObject(heatmap.Step);
+                value["palette"] = heatmap.Palette;
+                value["remove"] = heatmap.Remove;
+                break;
+
             case ScrollingHeatmapSeriesConfig scrollingHeatmap:
                 value["id"] = scrollingHeatmap.Id;
                 value["type"] = "scrollingHeatmap";
                 value["name"] = scrollingHeatmap.Name;
                 value["resolution"] = scrollingHeatmap.Resolution;
-                value["scrollDimension"] = 
-                    scrollingHeatmap.ScrollDimension == ScrollDimension.Rows ? "rows" : "columns";
+                value["scrollDimension"] = scrollingHeatmap.ScrollDimension switch
+                {
+                    null => null,
+                    ScrollDimension.Rows => "rows",
+                    _ => "columns",
+                };
                 value["xAxisId"] = scrollingHeatmap.XAxisId;
                 value["yAxisId"] = scrollingHeatmap.YAxisId;
                 value["start"] = PointToObject(scrollingHeatmap.Start);
@@ -849,12 +882,43 @@ public class PointConfig
     public required double Y { get; set; }
 }
 
+public enum DataOrder
+{
+    Columns,
+    Rows
+}
+
 public enum ScrollDimension
 {
     Columns,
     Rows
 }
 
+/// <summary>
+/// Create a static heatmap that receives matrix samples directly.
+/// </summary>
+public class HeatmapSeriesConfig : SeriesConfig
+{
+    public required int Columns { get; set; }
+    public required int Rows { get; set; }
+    /// <summary>When omitted, DataOrder uses the LCJS default.</summary>
+    public DataOrder? DataOrder { get; set; }
+    public string? XAxisId { get; set; }
+    public string? YAxisId { get; set; }
+    public PointConfig? Start { get; set; }
+    public PointConfig? Step { get; set; }
+    public PaletteConfig? Palette { get; set; }
+}
+
+/// <summary>
+/// Update editable settings or explicitly remove a static heatmap.
+/// </summary>
+public class UpdateHeatmapSeriesConfig : UpdateSeriesConfig
+{
+    public PointConfig? Start { get; set; }
+    public PointConfig? Step { get; set; }
+    public PaletteConfig? Palette { get; set; }
+}
 
 /// <summary>
 /// Create a scrolling heatmap that receives matrix samples directly.
@@ -862,7 +926,8 @@ public enum ScrollDimension
 public class ScrollingHeatmapSeriesConfig : SeriesConfig
 {
     public required int Resolution { get; set; }
-    public required ScrollDimension ScrollDimension { get; set; }
+    /// <summary>When omitted, ScrollDimension uses the LCJS default.</summary>
+    public ScrollDimension? ScrollDimension { get; set; }
     public string? XAxisId { get; set; }
     public string? YAxisId { get; set; }
     public PointConfig? Start { get; set; }

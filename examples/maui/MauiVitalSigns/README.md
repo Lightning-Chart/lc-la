@@ -4,7 +4,7 @@ This .NET MAUI example displays patient vital signs from `Data/patient_10.csv` i
 
 Learn more: [LightningChart documentation](https://lightningchart.com/lc-la/docs/)
 
-![MAUI example](./images/MauiVitalSigns.png)
+![MAUI vital signs example](./images/MauiVitalSigns.png)
 
 ## Prerequisites
 

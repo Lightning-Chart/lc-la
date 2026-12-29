@@ -125,13 +125,13 @@ function handleCreate(envelope: MessageEnvelope): ResponseEnvelope {
     ...(theme ? { theme } : {}),
     defaultAxisX: {
       type: 'linear-highPrecision',
-      opposite: defaultXAxisConfig.opposite ?? false,
+      opposite: defaultXAxisConfig.opposite,
       iStack: defaultXAxisConfig.stackIndex,
       iParallel: defaultXAxisConfig.parallelIndex,
     },
     defaultAxisY: {
       type: 'linear-highPrecision',
-      opposite: defaultYAxisConfig.opposite ?? false,
+      opposite: defaultYAxisConfig.opposite,
       iStack: defaultYAxisConfig.stackIndex,
       iParallel: defaultYAxisConfig.parallelIndex,
     },

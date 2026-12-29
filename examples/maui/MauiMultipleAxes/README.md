@@ -5,7 +5,7 @@ axes and two Y time axes. Vibration uses the default bottom X axis and left Y ax
 
 Learn more: [LightningChart documentation](https://lightningchart.com/lc-la/docs/)
 
-![MAUI example](./images/MauiMultipleAxes.png)
+![MAUI multiple axes example](./images/MauiMultipleAxes.png)
 
 ## Prerequisites
 

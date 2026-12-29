@@ -36,6 +36,16 @@ vi.mock('@lightningchart/lcjs', () => {
     dispose: vi.fn(),
   })
 
+  class MockHeatmapSeries {
+    setName = vi.fn().mockReturnThis()
+    setStart = vi.fn().mockReturnThis()
+    setStep = vi.fn().mockReturnThis()
+    setFillStyle = vi.fn().mockReturnThis()
+    invalidateIntensityValues = vi.fn().mockReturnThis()
+    clear = vi.fn().mockReturnThis()
+    dispose = vi.fn()
+  }
+
   class MockScrollingHeatmapSeries {
     setName = vi.fn().mockReturnThis()
     setStart = vi.fn().mockReturnThis()
@@ -45,10 +55,11 @@ vi.mock('@lightningchart/lcjs', () => {
     addIntensityValues = vi.fn().mockReturnThis()
     clear = vi.fn().mockReturnThis()
     dispose = vi.fn()
-    }
+  }
 
   const mockChart = () => ({
     addPointLineAreaSeries: vi.fn(() => mockSeries()),
+    addHeatmapGridSeries: vi.fn(() => new MockHeatmapSeries()),
     addHeatmapScrollingGridSeries: vi.fn(() => new MockScrollingHeatmapSeries()),
     addAxisX: vi.fn(() => mockAxis()),
     addAxisY: vi.fn(() => mockAxis()),
@@ -83,7 +94,7 @@ vi.mock('@lightningchart/lcjs', () => {
     ColorHEX: vi.fn((hex: string) => ({ hex })),
     emptyFill: {},
     emptyLine: {},
-    HeatmapGridSeriesIntensityValues: class {},
+    HeatmapGridSeriesIntensityValues: MockHeatmapSeries,
     HeatmapScrollingGridSeriesIntensityValues: MockScrollingHeatmapSeries,
   }
 })
@@ -743,7 +754,7 @@ describe('Message Router', () => {
     expect(chartState.defaultYAxis.axis.setTitle).not.toHaveBeenCalled()
   })
 
-  it('passes default-axis positioning options to chart creation', () => {
+  it.each([undefined, false, true])('passes default-axis positioning options with opposite %s', (opposite) => {
     const response = handleMessage(bijEncode({
       meta: {
         id: 'create',
@@ -752,8 +763,8 @@ describe('Message Router', () => {
         params: {
           type: 'xy',
           axes: [
-            { axis: 'x', opposite: true, stackIndex: -1, parallelIndex: 2 },
-            { axis: 'y', opposite: true, stackIndex: 1, parallelIndex: -2 },
+            { axis: 'x', opposite, stackIndex: -1, parallelIndex: 2 },
+            { axis: 'y', opposite, stackIndex: 1, parallelIndex: -2 },
           ],
         },
       },
@@ -761,8 +772,8 @@ describe('Message Router', () => {
     expect(response.type).toBe('response')
     expect(hostState.getLcjs().ChartXY).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        defaultAxisX: expect.objectContaining({ opposite: true, iStack: -1, iParallel: 2 }),
-        defaultAxisY: expect.objectContaining({ opposite: true, iStack: 1, iParallel: -2 }),
+        defaultAxisX: expect.objectContaining({ opposite, iStack: -1, iParallel: 2 }),
+        defaultAxisY: expect.objectContaining({ opposite, iStack: 1, iParallel: -2 }),
       }),
     )
   })
@@ -1377,7 +1388,8 @@ describe('Message Router', () => {
     ])
 
     const state = hostState.getChart(chartId)!.series.get('signal')
-    if (!state || state.type === 'scrollingHeatmap') {
+    if (!state || (state.type !== 'line' && state.type !== 'scatter' && state.type !== 'line+scatter')
+    ) {
       throw new Error('Expected a dataset-backed series')
     }
 
@@ -1390,7 +1402,180 @@ describe('Message Router', () => {
     expect(state.series.setPointFillStyle).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['columns', 'rows'] as const)('creates a %s-scrolling heatmap and delivers matrix samples',
+  it.each([undefined, 'columns', 'rows'] as const)(
+    'creates a static heatmap with dataOrder %s and delivers matrix values',
+    (dataOrder) => {
+      const chartId = createChart()
+
+      configureSeries(chartId, [
+        {
+          id: 'heatmap',
+          type: 'heatmap',
+          columns: 2,
+          rows: 3,
+          dataOrder,
+          name: 'Intensity',
+          start: { x: 10, y: 20 },
+          step: { x: 2, y: 5 },
+        },
+      ])
+
+      const chartState = hostState.getChart(chartId)!
+      const state = chartState.series.get('heatmap')
+      if (!state || state.type !== 'heatmap') {
+        throw new Error('Expected a stored static heatmap')
+      }
+
+      const options = vi.mocked(chartState.chart.addHeatmapGridSeries).mock.lastCall?.[0]
+      expect(options).toStrictEqual({
+        heatmapDataType: 'intensity',
+        columns: 2,
+        rows: 3,
+        ...(dataOrder === undefined ? {} : { dataOrder }),
+        xAxis: chartState.defaultXAxis.axis,
+        yAxis: chartState.defaultYAxis.axis,
+      })
+      expect(hostState.getDataSets('default').size).toBe(0)
+      expect(state.series.setName).toHaveBeenCalledWith('Intensity')
+      expect(state.series.setStart).toHaveBeenCalledWith({ x: 10, y: 20 })
+      expect(state.series.setStep).toHaveBeenCalledWith({ x: 2, y: 5 })
+
+      const values = new Float32Array([1, 2, 3, 4, 5, 6])
+      const response = handleMessage(bijEncode({
+        meta: {
+          id: 'set-heatmap',
+          category: 'data',
+          action: 'setMatrix',
+          chartId,
+          seriesId: 'heatmap',
+        },
+        values,
+      }))
+      expect(response.type).toBe('response')
+      expect(state.series.invalidateIntensityValues).toHaveBeenCalledWith(values)
+    },
+  )
+
+  it('updates a static heatmap without recreating it, then removes it explicitly', () => {
+    const chartId = createChart()
+
+    configureSeries(chartId, [
+      {
+        id: 'heatmap',
+        type: 'heatmap',
+        columns: 2,
+        rows: 3,
+        name: 'Intensity',
+        start: { x: 0, y: 0 },
+        step: { x: 1, y: 1 },
+      },
+    ])
+
+    const chartState = hostState.getChart(chartId)!
+    const state = chartState.series.get('heatmap')
+    if (!state || state.type !== 'heatmap') {
+      throw new Error('Expected a stored static heatmap')
+    }
+
+    const palette = {
+      steps: [
+        { value: 0, color: '#000000' },
+        { value: 100, color: '#FFFFFF' },
+      ],
+    }
+
+    configureSeries(chartId, [
+      {
+        id: 'heatmap',
+        type: 'heatmap',
+        name: '',
+        start: { x: 10, y: 20 },
+        step: { x: 2, y: 5 },
+        palette,
+      },
+    ])
+    expect(chartState.series.get('heatmap')).toBe(state)
+    expect(chartState.chart.addHeatmapGridSeries).toHaveBeenCalledTimes(1)
+    expect(state.series.setName).toHaveBeenLastCalledWith('')
+    expect(state.series.setStart).toHaveBeenLastCalledWith({ x: 10, y: 20 })
+    expect(state.series.setStep).toHaveBeenLastCalledWith({ x: 2, y: 5 })
+    expect(state.series.setFillStyle).toHaveBeenCalledTimes(1)
+    expect(state.config.palette).toEqual(palette)
+
+    // Updating only the name retains the other settings.
+    configureSeries(chartId, [
+      { id: 'heatmap', type: 'heatmap', name: 'Updated intensity' },
+    ])
+    expect(state.series.setName).toHaveBeenLastCalledWith('Updated intensity')
+    expect(state.series.setStart).toHaveBeenCalledTimes(2)
+    expect(state.series.setStep).toHaveBeenCalledTimes(2)
+    expect(state.series.setFillStyle).toHaveBeenCalledTimes(1)
+    expect(state.config.palette).toEqual(palette)
+    expect(state.series.dispose).not.toHaveBeenCalled()
+
+    // Omitting the series does not remove it.
+    configureSeries(chartId, [])
+    expect(chartState.series.get('heatmap')).toBe(state)
+
+    configureSeries(chartId, [
+      { id: 'heatmap', type: 'heatmap', remove: true },
+    ])
+    expect(state.series.dispose).toHaveBeenCalledTimes(1)
+    expect(chartState.series.has('heatmap')).toBe(false)
+  })
+
+  it.each([
+    { columns: 3 },
+    { rows: 4 },
+    { dataOrder: 'rows' },
+    { xAxisId: 'another-x' },
+    { yAxisId: 'another-y' },
+    { type: 'line' },
+  ])('rejects changes to static heatmap creation settings: %j', (change) => {
+    const chartId = createChart()
+
+    configureSeries(chartId, [
+      {
+        id: 'heatmap',
+        type: 'heatmap',
+        columns: 2,
+        rows: 3,
+        name: 'Original name',
+      },
+    ])
+
+    const chartState = hostState.getChart(chartId)!
+    const state = chartState.series.get('heatmap')
+    if (!state || state.type !== 'heatmap') {
+      throw new Error('Expected a stored static heatmap')
+    }
+
+    const originalConfig = state.config
+
+    const response = handleMessage(bijEncode({
+      meta: {
+        id: 'change-static-heatmap',
+        category: 'config',
+        action: 'update',
+        chartId,
+        params: {
+          series: [
+            { id: 'heatmap', type: 'heatmap', name: 'Changed name', ...change },
+          ],
+        },
+      },
+    }))
+
+    expect(response.type).toBe('error')
+    expect(response.error).toContain('cannot be changed after creation')
+    expect(chartState.series.get('heatmap')).toBe(state)
+    expect(state.config).toBe(originalConfig)
+    expect(state.series.setName).toHaveBeenLastCalledWith('Original name')
+    expect(state.series.dispose).not.toHaveBeenCalled()
+    expect(chartState.chart.addHeatmapGridSeries).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([undefined, 'columns', 'rows'] as const)('creates a %s-scrolling heatmap and delivers matrix samples',
     (scrollDimension) => {
       const chartId = createChart()
 
@@ -1413,10 +1598,11 @@ describe('Message Router', () => {
       }
 
       // Heatmap creation uses the selected axes without creating a dataset.
-      expect(chartState.chart.addHeatmapScrollingGridSeries).toHaveBeenCalledWith({
+      const options = vi.mocked(chartState.chart.addHeatmapScrollingGridSeries).mock.lastCall?.[0]
+      expect(options).toStrictEqual({
         heatmapDataType: 'intensity',
         resolution: 3,
-        scrollDimension,
+        ...(scrollDimension === undefined ? {} : { scrollDimension }),
         xAxis: chartState.defaultXAxis.axis,
         yAxis: chartState.defaultYAxis.axis,
       })
@@ -1454,6 +1640,24 @@ describe('Message Router', () => {
       ])
     },
   )
+
+  it('accepts explicit columns after creation with an omitted scrolling dimension', () => {
+    const chartId = createChart()
+
+    configureSeries(chartId, [
+      { id: 'heatmap', type: 'scrollingHeatmap', resolution: 3 },
+    ])
+
+    const chartState = hostState.getChart(chartId)!
+    const originalState = chartState.series.get('heatmap')
+
+    configureSeries(chartId, [
+      { id: 'heatmap', type: 'scrollingHeatmap', resolution: 3, scrollDimension: 'columns' },
+    ])
+
+    expect(chartState.series.get('heatmap')).toBe(originalState)
+    expect(chartState.chart.addHeatmapScrollingGridSeries).toHaveBeenCalledTimes(1)
+  })
 
   it('configures heatmap data cleaning and retains it when omitted', () => {
     const chartId = createChart()
@@ -1561,7 +1765,6 @@ describe('Message Router', () => {
         type: 'scrollingHeatmap',
         name: 'Original name',
         resolution: 3,
-        scrollDimension: 'columns',
       },
     ])
 

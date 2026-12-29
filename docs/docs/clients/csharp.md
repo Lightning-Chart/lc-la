@@ -170,7 +170,7 @@ When streaming stops, call `DiscardPending()` on the `BlazorTransport` to drop b
 
 ## More features
 
-LightningChart for Blazor supports multiple axes, configurable series, datasets, historical data, and streaming data features. For complete feature coverage, see [Features](../features/) for configuration examples and supported settings.
+LightningChart for Blazor supports multiple axes, configurable series, datasets, static and scrolling heatmaps, historical data, and streaming data features. For complete feature coverage, see [Features](../features/) for configuration examples and supported settings.
 
 ## Feedback and contributions
 

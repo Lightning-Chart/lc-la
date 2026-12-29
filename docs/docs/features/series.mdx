@@ -15,6 +15,7 @@ Choose the configuration class for the visualization you need:
 - [`LineSeriesConfig`](./series#line-scatter-line-scatter) displays a line.
 - [`ScatterSeriesConfig`](./series#line-scatter-line-scatter) displays scatter points.
 - [`LineScatterSeriesConfig`](./series#line-scatter-line-scatter) displays a line with scatter points.
+- [`HeatmapSeriesConfig`](./series#static-heatmap) displays a fixed-size matrix as a heatmap.
 - [`ScrollingHeatmapSeriesConfig`](./series#scrolling-heatmap) displays incoming matrix samples as a scrolling heatmap.
 
 The configuration class determines the series type. A series's ID, type, and assigned axes cannot be changed after creation.
@@ -332,16 +333,147 @@ chart.update(
 A new series can reference a dataset and axes created in the same chart update.
 
 
+### Static heatmap
+
+A static heatmap displays a fixed-size matrix, with intensity values mapped to colors through a palette. It receives data directly rather than selecting dataset columns.
+
+Set the number of columns and rows when creating the series. The data order determines how supplied matrix values are arranged; it defaults to columns. Grid dimensions, data order, and assigned axes cannot be changed after creation.
+
+The start position defines the grid origin, and the step defines the cell size along each axis.
+
+#### At chart creation
+
+The following creates a heatmap with 1,000 columns and 1,000 rows. Its palette maps values from black at 0 to white at 100.
+
+<Tabs groupId="lcla-client" defaultValue="blazor">
+<TabItem value="blazor" label="Blazor">
+
+```csharp
+_chart = await _context.CreateChartAsync(new XYChartConfig
+{
+    ContainerId = "signal-chart",
+    Series =
+    [
+        new HeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Columns = 1000,
+            Rows = 1000,
+            DataOrder = DataOrder.Columns,
+            Palette = new PaletteConfig
+            {
+                Steps =
+                [
+                    new PaletteStepConfig { Value = 0, Color = "#000000" },
+                    new PaletteStepConfig { Value = 100, Color = "#FFFFFF" },
+                ],
+                Interpolate = true,
+            },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+```csharp
+_chart = await _context.CreateChartAsync(new XYChartConfig
+{
+    Series =
+    [
+        new HeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Columns = 1000,
+            Rows = 1000,
+            DataOrder = DataOrder.Columns,
+            Palette = new PaletteConfig
+            {
+                Steps =
+                [
+                    new PaletteStepConfig { Value = 0, Color = "#000000" },
+                    new PaletteStepConfig { Value = 100, Color = "#FFFFFF" },
+                ],
+                Interpolate = true,
+            },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="uno" label="Uno">
+
+```csharp
+_chart = await _context.CreateChartAsync(new XYChartConfig
+{
+    Series =
+    [
+        new HeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Columns = 1000,
+            Rows = 1000,
+            DataOrder = DataOrder.Columns,
+            Palette = new PaletteConfig
+            {
+                Steps =
+                [
+                    new PaletteStepConfig { Value = 0, Color = "#000000" },
+                    new PaletteStepConfig { Value = 100, Color = "#FFFFFF" },
+                ],
+                Interpolate = true,
+            },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="flutter" label="Flutter">
+
+```dart
+LightningChart.xy(
+  license: license,
+  series: const [
+    HeatmapSeriesConfig(
+      id: 'static-heatmap',
+      columns: 1000,
+      rows: 1000,
+      dataOrder: DataOrder.columns,
+      palette: PaletteConfig(
+        steps: [
+          PaletteStepConfig(value: 0, color: '#000000'),
+          PaletteStepConfig(value: 100, color: '#FFFFFF'),
+        ],
+        interpolate: true,
+      ),
+    ),
+  ],
+  onChartCreated: (chart) {
+    _chart = chart;
+  },
+);
+```
+
+</TabItem>
+</Tabs>
+
+Supply the matrix values after creation. See [Matrix data](./data-management#matrix-data).
+
+#### After chart creation
+
+To add a static heatmap to an existing chart, include a `HeatmapSeriesConfig` with a new unique ID in a chart update. Set the number of columns and rows. You can also set the data order and select axes by ID.
+
+
 ### Scrolling heatmap
 
 A scrolling heatmap displays incoming matrix samples, with intensity values mapped to colors through a palette. It receives data directly rather than selecting dataset columns.
 
-Set the resolution and scrolling dimension when creating the series:
+Set the resolution when creating the series to define the number of intensity values in each sample. The scrolling dimension determines whether samples form columns along the X axis or rows along the Y axis; it defaults to columns. The resolution, scrolling dimension, and assigned axes cannot be changed after creation.
 
-- `Columns`: each sample forms a column, progressing along the X axis.
-- `Rows`: each sample forms a row, progressing along the Y axis.
-
-The resolution is the number of intensity values in each sample. The start position defines the grid origin, and the step defines the cell size along each axis.
+The start position defines the grid origin, and the step defines the cell size along each axis.
 
 #### At chart creation
 
@@ -592,7 +724,7 @@ Colors can be changed after creation. Omitting the color from an update preserve
 
 A palette colors a series according to its data values. Define the colors using a lookup table (LUT), where each step pairs a numeric value with a color. Interpolation blends the colors between steps.
 
-Line, scatter, and line-scatter series use their Y values for coloring unless a different dataset column is selected with `ColorBy`. Scrolling heatmaps use each cell's intensity value.
+Line, scatter, and line-scatter series use their Y values for coloring unless a different dataset column is selected with `ColorBy`. Static and scrolling heatmaps use each cell's intensity value.
 
 This scatter series plots temperature against time and uses the humidity column for coloring.
 
@@ -811,6 +943,7 @@ Use an update configuration matching the existing series type:
 - [`UpdateLineSeriesConfig`](./series#line-scatter-line-scatter-1) updates a line series.
 - [`UpdateScatterSeriesConfig`](./series#line-scatter-line-scatter-1) updates a scatter series.
 - [`UpdateLineScatterSeriesConfig`](./series#line-scatter-line-scatter-1) updates a line with scatter points.
+- [`UpdateHeatmapSeriesConfig`](./series#static-heatmap-1) updates a static heatmap.
 - [`UpdateScrollingHeatmapSeriesConfig`](./series#scrolling-heatmap-1) updates a scrolling heatmap.
 
 Select the series by its ID and supply the properties to change. Editable properties depend on the series type. Omitted properties and series remain unchanged.
@@ -898,6 +1031,86 @@ chart.update(
 </Tabs>
 
 Changing a dataset or column binding reconnects the existing series to the selected data. The selected columns must exist in that dataset.
+
+### Static heatmap
+
+The name, grid start position, grid step, and palette can be changed after creation. Grid dimensions, data order, and assigned axes are creation-only settings.
+
+The following example changes the series name and doubles the cell width. Its intensity values and palette remain unchanged.
+
+<Tabs groupId="lcla-client" defaultValue="blazor">
+<TabItem value="blazor" label="Blazor">
+
+```csharp
+_chart.Update(new UpdateXYChartConfig
+{
+    Series =
+    [
+        new UpdateHeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Name = "Updated intensity",
+            Step = new PointConfig { X = 2, Y = 1 },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="maui" label="MAUI">
+
+```csharp
+_chart.Update(new UpdateXYChartConfig
+{
+    Series =
+    [
+        new UpdateHeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Name = "Updated intensity",
+            Step = new PointConfig { X = 2, Y = 1 },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="uno" label="Uno">
+
+```csharp
+_chart.Update(new UpdateXYChartConfig
+{
+    Series =
+    [
+        new UpdateHeatmapSeriesConfig
+        {
+            Id = "static-heatmap",
+            Name = "Updated intensity",
+            Step = new PointConfig { X = 2, Y = 1 },
+        },
+    ],
+});
+```
+
+</TabItem>
+<TabItem value="flutter" label="Flutter">
+
+```dart
+chart.update(
+  const UpdateXYChartConfig(
+    series: [
+      UpdateHeatmapSeriesConfig(
+        id: 'static-heatmap',
+        name: 'Updated intensity',
+        step: PointConfig(x: 2, y: 1),
+      ),
+    ],
+  ),
+);
+```
+
+</TabItem>
+</Tabs>
 
 ### Scrolling heatmap
 
@@ -1076,6 +1289,8 @@ Use dataset operations to replace historical data or append incoming samples. Se
 
 ### Matrix data
 
-Scrolling heatmaps receive intensity samples directly through their series ID. Append samples after existing data, or supply a sample index to position them on the grid.
+Static and scrolling heatmaps receive intensity values directly through their series ID.
 
-Use matrix-data operations to supply or clear values without recreating the series. See [Matrix data](./data-management#matrix-data) for appending samples, using timestamps, and clearing data.
+For static heatmaps, supply the complete matrix or update a rectangular region. For scrolling heatmaps, append samples after existing data or supply a sample index to position them on the grid.
+
+Use matrix-data operations to supply or clear values without recreating the series. See [Matrix data](./data-management#matrix-data) for loading matrices, updating regions, appending samples, using timestamps, and clearing data.

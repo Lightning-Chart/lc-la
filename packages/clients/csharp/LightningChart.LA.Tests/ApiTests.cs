@@ -564,10 +564,178 @@ public class ApiTests
     }
 
     [Theory]
+    [InlineData(null, null)]
+    [InlineData(DataOrder.Columns, "columns")]
+    [InlineData(DataOrder.Rows, "rows")]
+    public async Task CreateChart_SendsHeatmapConfiguration(
+        DataOrder? dataOrder, string? expectedOrder)
+    {
+        var transport = new MockTransport();
+        var context = new LclaContext(transport, new LclaLicense { Key = "test-license" });
+
+        var chart = await context.CreateChartAsync(new XYChartConfig
+        {
+            Axes =
+            [
+                new AxisConfig { Id = "axis-x", Axis = AxisTarget.X },
+                new AxisConfig { Id = "axis-y", Axis = AxisTarget.Y },
+            ],
+            Series =
+            [
+                new HeatmapSeriesConfig
+                {
+                    Id = "heatmap",
+                    Name = "Intensity",
+                    Columns = 2,
+                    Rows = 3,
+                    DataOrder = dataOrder,
+                    XAxisId = "axis-x",
+                    YAxisId = "axis-y",
+                    Start = new PointConfig { X = 10, Y = 20 },
+                    Step = new PointConfig { X = 2, Y = 5 },
+                    Palette = new PaletteConfig
+                    {
+                        Steps =
+                        [
+                            new PaletteStepConfig { Value = 0, Color = "#000000" },
+                            new PaletteStepConfig { Value = 100, Color = "#FFFFFF" },
+                        ],
+                        Interpolate = true,
+                    },
+                },
+            ],
+        });
+
+        var meta = (JsonElement)BijDecoder.Decode(
+            Assert.Single(transport.FireAndForgetMessages))["meta"];
+
+        Assert.Equal("config", meta.GetProperty("category").GetString());
+        Assert.Equal("update", meta.GetProperty("action").GetString());
+        Assert.Equal(chart.ChartId, meta.GetProperty("chartId").GetString());
+
+        var series = meta.GetProperty("params").GetProperty("series")[0];
+        Assert.Equal("heatmap", series.GetProperty("id").GetString());
+        Assert.Equal("heatmap", series.GetProperty("type").GetString());
+        Assert.Equal("Intensity", series.GetProperty("name").GetString());
+        Assert.Equal(2, series.GetProperty("columns").GetInt32());
+        Assert.Equal(3, series.GetProperty("rows").GetInt32());
+
+        if (expectedOrder is null)
+            Assert.False(series.TryGetProperty("dataOrder", out _));
+        else
+            Assert.Equal(expectedOrder, series.GetProperty("dataOrder").GetString());
+
+        Assert.Equal("axis-x", series.GetProperty("xAxisId").GetString());
+        Assert.Equal("axis-y", series.GetProperty("yAxisId").GetString());
+        Assert.Equal(10d, series.GetProperty("start").GetProperty("x").GetDouble());
+        Assert.Equal(20d, series.GetProperty("start").GetProperty("y").GetDouble());
+        Assert.Equal(2d, series.GetProperty("step").GetProperty("x").GetDouble());
+        Assert.Equal(5d, series.GetProperty("step").GetProperty("y").GetDouble());
+
+        var palette = series.GetProperty("palette");
+        Assert.True(palette.GetProperty("interpolate").GetBoolean());
+        var steps = palette.GetProperty("steps");
+        Assert.Equal(2, steps.GetArrayLength());
+        Assert.Equal(0d, steps[0].GetProperty("value").GetDouble());
+        Assert.Equal("#000000", steps[0].GetProperty("color").GetString());
+        Assert.Equal(100d, steps[1].GetProperty("value").GetDouble());
+        Assert.Equal("#FFFFFF", steps[1].GetProperty("color").GetString());
+    }
+
+    [Fact]
+    public async Task Update_SendsHeatmapSettingsAndRemoval()
+    {
+        var transport = new MockTransport();
+        var context = new LclaContext(transport, new LclaLicense { Key = "test-license" });
+
+        var chart = await context.CreateChartAsync(new XYChartConfig
+        {
+            Series =
+            [
+                new HeatmapSeriesConfig
+                {
+                    Id = "heatmap",
+                    Columns = 2,
+                    Rows = 3,
+                },
+            ],
+        });
+
+        chart.Update(new UpdateXYChartConfig
+        {
+            Series =
+            [
+                new UpdateHeatmapSeriesConfig
+                {
+                    Id = "heatmap",
+                    Name = "",
+                    Start = new PointConfig { X = 10, Y = 20 },
+                    Step = new PointConfig { X = 2, Y = 5 },
+                    Palette = new PaletteConfig
+                    {
+                        Steps =
+                        [
+                            new PaletteStepConfig { Value = 0, Color = "#0000FF" },
+                            new PaletteStepConfig { Value = 100, Color = "#FF0000" },
+                        ],
+                        Interpolate = false,
+                    },
+                },
+            ],
+        });
+
+        var meta = (JsonElement)BijDecoder.Decode(
+            transport.FireAndForgetMessages.Last())["meta"];
+        var series = meta.GetProperty("params").GetProperty("series")[0];
+
+        Assert.Equal("heatmap", series.GetProperty("id").GetString());
+        Assert.Equal("heatmap", series.GetProperty("type").GetString());
+        Assert.Equal("", series.GetProperty("name").GetString());
+        Assert.Equal(10d, series.GetProperty("start").GetProperty("x").GetDouble());
+        Assert.Equal(20d, series.GetProperty("start").GetProperty("y").GetDouble());
+        Assert.Equal(2d, series.GetProperty("step").GetProperty("x").GetDouble());
+        Assert.Equal(5d, series.GetProperty("step").GetProperty("y").GetDouble());
+
+        var palette = series.GetProperty("palette");
+        Assert.False(palette.GetProperty("interpolate").GetBoolean());
+        Assert.Equal("#0000FF", palette.GetProperty("steps")[0].GetProperty("color").GetString());
+        Assert.Equal("#FF0000", palette.GetProperty("steps")[1].GetProperty("color").GetString());
+
+        foreach (var property in new[] {
+            "columns", "rows", "dataOrder", "xAxisId", "yAxisId", "remove",
+        })
+        {
+            Assert.False(series.TryGetProperty(property, out _));
+        }
+
+        chart.Update(new UpdateXYChartConfig
+        {
+            Series =
+            [
+                new UpdateHeatmapSeriesConfig
+                {
+                    Id = "heatmap",
+                    Remove = true,
+                },
+            ],
+        });
+
+        var removalMeta = (JsonElement)BijDecoder.Decode(
+            transport.FireAndForgetMessages.Last())["meta"];
+        var removal = removalMeta.GetProperty("params").GetProperty("series")[0];
+
+        Assert.Equal("heatmap", removal.GetProperty("id").GetString());
+        Assert.Equal("heatmap", removal.GetProperty("type").GetString());
+        Assert.True(removal.GetProperty("remove").GetBoolean());
+        Assert.Equal(3, removal.EnumerateObject().Count());
+    }
+
+    [Theory]
+    [InlineData(null, null)]
     [InlineData(ScrollDimension.Columns, "columns")]
     [InlineData(ScrollDimension.Rows, "rows")]
     public async Task CreateChart_SendsScrollingHeatmapConfiguration(
-        ScrollDimension dimension, string expectedDimension)
+        ScrollDimension? dimension, string? expectedDimension)
     {
         var transport = new MockTransport();
         var context = new LclaContext(transport, new LclaLicense { Key = "test-license" });
@@ -620,7 +788,14 @@ public class ApiTests
         Assert.Equal("scrollingHeatmap", series.GetProperty("type").GetString());
         Assert.Equal("Intensity", series.GetProperty("name").GetString());
         Assert.Equal(3, series.GetProperty("resolution").GetInt32());
-        Assert.Equal(expectedDimension, series.GetProperty("scrollDimension").GetString());
+        if (expectedDimension is null)
+        {
+            Assert.False(series.TryGetProperty("scrollDimension", out _));
+        }
+        else
+        {
+            Assert.Equal(expectedDimension, series.GetProperty("scrollDimension").GetString());
+        }
         Assert.Equal("axis-x", series.GetProperty("xAxisId").GetString());
         Assert.Equal("axis-y", series.GetProperty("yAxisId").GetString());
         Assert.False(series.TryGetProperty("dataSetId", out _));
